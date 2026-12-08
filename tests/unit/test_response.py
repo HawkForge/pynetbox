@@ -449,7 +449,24 @@ class RecordTestCase(unittest.TestCase):
         }
         test_obj = Record(test_values, Mock(base_url="http://test"), None)
         self.assertEqual(
-            test_obj.config_context.router_bgp.updates.wait_install, True
+            test_obj.config_context["router_bgp"]["updates"]["wait_install"], True
+        )
+
+    def test_config_context_of_a_nested_record_stays_a_dict(self):
+        # A device nested in another record (an interface's device, an
+        # assigned_object, ...) is a plain Record, not Devices: its
+        # config_context is still JSON, as local_context_data is.
+        config_context = {"rule": {"select": {"name": ["eth0"]}}}
+        test_obj = Record(
+            {"id": 1, "device": {"id": 2, "config_context": config_context}},
+            Mock(base_url="http://test"),
+            None,
+        )
+        self.assertIsInstance(test_obj.device.config_context, dict)
+        self.assertEqual(test_obj.device.config_context, config_context)
+        self.assertEqual(test_obj.serialize()["device"], 2)
+        self.assertEqual(
+            test_obj.device.serialize()["config_context"], config_context
         )
 
     def test_serialize_list_of_records(self):
